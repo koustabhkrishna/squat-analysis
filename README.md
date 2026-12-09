@@ -67,3 +67,9 @@ Save the file, upload a video again, and the new rule applies.
 - Pose estimation is unreliable when a large plate covers the body; the app then reports "cannot assess".
 - Bar path uses the plate centre when a plate is found, otherwise the wrist as a stand-in.
 - Hip drive looks only at the path of the hip dot and cannot tell whether the chest rose first.
+
+## Submission documents
+
+- [Build note](submission/BUILD_NOTE.md): what was built, architecture, time and cost, trade-offs, the app's own numeric choices, known limitations, evidence and disclosure.
+- [AI-use log](submission/AI_USE_LOG.md): what was delegated, what was done by hand, and the mistakes caught.
+- Common sample: the assignment's YouTube video, Back Squat (side view), https://www.youtube.com/shorts/TRvg083BrXY. It could not be downloaded in India, so it was screen-recorded and cropped; its run is described in the build note.
