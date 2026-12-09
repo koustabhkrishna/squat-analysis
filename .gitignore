@@ -1,0 +1,28 @@
+# secrets - never upload
+.env
+*.key
+secrets*
+
+# Python environment and caches
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
+
+# videos and generated output (large / personal)
+*.mp4
+*.mov
+*.avi
+*.mkv
+evidence*.json
+annotated*
+
+# the pose model is downloaded separately (see README)
+*.task
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

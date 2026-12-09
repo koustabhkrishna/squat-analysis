@@ -1,0 +1,80 @@
+{
+  "version": "0.5",
+  "reference": "Squat reference document, pages cited as reference pages 1 to 35",
+  "criteria": {
+    "D1": {
+      "name": "Squat depth",
+      "source": "ref pp. 2, 15, Fig 2-1",
+      "standard": "The hip joint, taken at the crease of the shorts, must drop below the top of the patella at the bottom of the squat.",
+      "results": {
+        "meets standard": "At the bottom of rep {rep} (frame {frame}, {time_s} s), the hip is clearly below the knee line. {measurement}.",
+        "does not meet standard": "At the bottom of rep {rep} (frame {frame}, {time_s} s), the hip stays above the knee line. {measurement}.",
+        "cannot assess": "Depth for rep {rep} could not be confirmed. {explanation}"
+      },
+      "advice": {
+        "meets standard": "Keep reaching this depth on every rep. The reference calls full depth essential (ref p. 22).",
+        "does not meet standard": "The reference asks for the hips to drop below the top of the kneecaps and not to accept less than full depth (ref p. 22).",
+        "cannot assess": "For a clearer read, film from the side with the whole body in frame and the near-side plate not covering the knee."
+      }
+    },
+    "A1": {
+      "name": "Back angle",
+      "source": "ref pp. 9, 11, 22, Fig 2-5",
+      "standard": "The back is not vertical. About 45 degrees at the bottom is a teaching example in the reference, not a pass mark. This app treats a back angle of 31 to 59 degrees (45 plus or minus 14) as correct; that range is the app's own choice.",
+      "results": {
+        "meets standard": "Back angle for rep {rep} was measured: {measurement}. {explanation}. This is the line from shoulder to hip, not the bar position.",
+        "does not meet standard": "Back angle for rep {rep} was measured: {measurement}. {explanation}.",
+        "cannot assess": "Back angle for rep {rep} could not be assessed. {explanation}"
+      },
+      "advice": {
+        "meets standard": "The reference describes the back angle as the position that keeps the bar over the middle of the foot (ref pp. 9, 11).",
+        "does not meet standard": "The reference describes the back angle as the position that keeps the bar over the middle of the foot (ref pp. 9, 11).",
+        "cannot assess": "Film from the side with the shoulder and hip in clear view. A large plate over the shoulder hides it."
+      },
+      "measured": {
+        "text": "Back angle for rep {rep} was measured: {measurement}. {explanation}. This is the line from shoulder to hip, not the bar position.",
+        "advice": "The reference names two errors, a back that is too vertical (it says this is the usual one) and a back that is too horizontal, and gives no numeric limit for either (ref p. 35). Compare this number across your reps and with the reference's pictures (Fig 2-5, Fig 2-13)."
+      },
+      "accepted_range_deg": [
+        31,
+        59
+      ]
+    },
+    "B1": {
+      "name": "Vertical bar path",
+      "source": "ref pp. 6-12, Fig 2-3",
+      "standard": "A straight vertical line is the most efficient bar path. The reference gives no numeric tolerance.",
+      "results": {
+        "meets standard": "Bar path for rep {rep}: {explanation}. Measured: {measurement}.",
+        "does not meet standard": "Bar path for rep {rep}: {explanation}. Measured: {measurement}.",
+        "cannot assess": "Bar path for rep {rep} could not be assessed: {explanation}"
+      },
+      "advice": {
+        "meets standard": "Keep the bar moving straight up and down (ref p. 6).",
+        "does not meet standard": "Keep the bar moving straight up and down (ref p. 6).",
+        "cannot assess": "Film from the side so the end of the barbell with its plate, or both hands, stay clearly visible and the camera stays still."
+      }
+    },
+    "H1": {
+      "name": "Hip drive (hip path only)",
+      "source": "ref pp. 1, 22-23, 35",
+      "standard": "Drive the hips straight up out of the bottom, not forward. The reference names lifting the chest instead of driving the hips as the mistake. This app checks only the path of the hip dot, so it cannot see the chest. Sideways travel of the hip up to 40% of its rise counts as straight; that limit is the app's own choice.",
+      "max_sideways_frac": 0.4,
+      "results": {
+        "meets standard": "Hip drive for rep {rep}: {explanation}. Measured: {measurement}.",
+        "does not meet standard": "Hip drive for rep {rep}: {explanation}. Measured: {measurement}.",
+        "cannot assess": "Hip drive for rep {rep} could not be assessed: {explanation}"
+      },
+      "advice": {
+        "meets standard": "Keep driving the hips up out of the bottom (ref pp. 22-23). The reference's named mistake is lifting the chest instead of the hips (ref p. 35), which this check cannot see.",
+        "does not meet standard": "Drive the hips up out of the bottom, not forward (ref pp. 22-23).",
+        "cannot assess": "Film from the side with the hips and knees clearly in view and not covered by a plate."
+      }
+    }
+  },
+  "not_assessable_note": "These parts of the reference cannot be judged from a side view: {list}.",
+  "overall": {
+    "lead": "This video had {reps} repetition(s) and {assessed} of {total} checks could be assessed.",
+    "none_assessed": "None of the checks could be confirmed from this video, so no pass or fail is given. The notes below say why and how to film for a clearer result."
+  }
+}
