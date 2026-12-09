@@ -5,8 +5,9 @@ import shutil
 import subprocess
 import cv2
 import numpy as np
-from squat_core import (load_video_and_pose, find_rep_bottoms,
+from squat_core import (load_video_and_pose, smooth,
                         SHOULDER, HIP, KNEE, ANKLE, MIN_VISIBILITY)
+import squat_core
 from back_angle import measure_back_angle
 from bar_tracker import body_height, plate_mode, hand_mode, smooth_track
 from hip_drive import measure_hip_drive, MAX_SIDEWAYS_FRAC
@@ -26,6 +27,77 @@ DEFAULT_BACK_RANGE = (31, 59)   # degrees to the floor; used only if skill_rules
 BAR_PATH_GIVES_VERDICT = True   # True: a straight enough path is reported as "meets standard".
                                 # False: it is reported as "cannot assess" with the measurement only.
 
+
+# ---- Which side of the body the camera sees ----
+# The pose model reads the side nearest the camera well and guesses on the far side. The rest of the app
+# reads the "left" landmarks, so if the right side is the clearly better-seen one, the two sides are swapped
+# once here, right after loading. Everything after this point then works on the better-seen side.
+SIDE_PAIRS = [(11, 12), (13, 14), (15, 16), (17, 18), (19, 20), (21, 22),
+              (23, 24), (25, 26), (27, 28), (29, 30), (31, 32)]
+SIDE_SWAP_MARGIN = 0.05         # the right side must beat the left by this much average visibility
+RANGE_LOW_PCT, RANGE_HIGH_PCT = 3, 97   # hip range for rep detection ignores the most extreme 3% of frames
+
+
+def side_score(landmarks, indices):
+    vals = [l[i][2] for l in landmarks if l is not None for i in indices]
+    return float(np.mean(vals)) if vals else 0.0
+
+
+def pick_better_side(landmarks):
+    """Returns (landmarks, side_used). The returned landmarks always have the better-seen side in the
+    'left' slots, so the rest of the code does not need to know which side it is."""
+    left = side_score(landmarks, (11, 23, 25, 27))
+    right = side_score(landmarks, (12, 24, 26, 28))
+    if right > left + SIDE_SWAP_MARGIN:
+        swapped = []
+        for l in landmarks:
+            if l is None:
+                swapped.append(None)
+                continue
+            m = list(l)
+            for a_idx, b_idx in SIDE_PAIRS:
+                m[a_idx], m[b_idx] = l[b_idx], l[a_idx]
+            swapped.append(m)
+        return swapped, "right", left, right
+    return landmarks, "left", left, right
+
+
+def find_rep_bottoms(landmarks, fps):
+    """Same idea as squat_core.find_rep_bottoms (a bottom is a peak in hip height, with a big enough drop on
+    both sides), with two changes:
+    1. The hip range that sets 'big enough' ignores a few extreme frames, so one badly placed hip dot
+       cannot raise the bar so high that real reps are missed.
+    2. Two bottoms count as one rep if the hip did not really come back up between them, or if they are
+       less than a second apart. The deepest one is kept. This stops one noisy rep from being counted twice."""
+    hip_y = smooth([None if l is None else l[HIP][1] for l in landmarks])
+    valid = ~np.isnan(hip_y)
+    if valid.sum() < 10:
+        return [], hip_y
+    lo, hi = np.percentile(hip_y[valid], [RANGE_LOW_PCT, RANGE_HIGH_PCT])
+    min_drop = squat_core.MIN_DROP_FRACTION * (hi - lo)
+    window = int(fps * 4)
+    candidates = []
+    for i in range(1, len(hip_y) - 1):
+        if not (valid[i] and valid[i - 1] and valid[i + 1]):
+            continue
+        if hip_y[i] >= hip_y[i - 1] and hip_y[i] > hip_y[i + 1]:
+            left = np.nanmin(hip_y[max(0, i - window):i])
+            right = np.nanmin(hip_y[i:min(len(hip_y), i + window)])
+            if hip_y[i] - left >= min_drop and hip_y[i] - right >= min_drop:
+                candidates.append(i)
+
+    bottoms = []
+    for c in candidates:
+        if bottoms:
+            p = bottoms[-1]
+            valley = np.nanmin(hip_y[p:c + 1])
+            same_rep = (c - p <= fps or hip_y[p] - valley < min_drop or hip_y[c] - valley < min_drop)
+            if same_rep:
+                if hip_y[c] > hip_y[p]:
+                    bottoms[-1] = c      # keep the deeper of the two
+                continue
+        bottoms.append(c)
+    return bottoms, hip_y
 
 def back_angle_range():
     """The range of back angles the app treats as correct, read from skill_rules.json."""
@@ -288,7 +360,8 @@ def analyze(path, video_out=None, progress=None):
 
     say("Step 1 of 5: reading the video and finding your body pose in every frame (the slowest step)...")
     data = load_video_and_pose(path)
-    frames, landmarks = data["frames"], data["landmarks"]
+    frames = data["frames"]
+    landmarks, side_used, left_score, right_score = pick_better_side(data["landmarks"])
     fps, width, height = data["fps"], data["width"], data["height"]
     n = len(frames)
     say("Step 2 of 5: finding your reps...")
@@ -296,7 +369,9 @@ def analyze(path, video_out=None, progress=None):
 
     evidence = {"video": path, "frames": n, "fps": round(fps, 2),
                 "frames_without_pose": sum(1 for l in landmarks if l is None),
-                "reps_found": len(bottoms), "reps": [], "video_level": []}
+                "reps_found": len(bottoms), "reps": [], "video_level": [],
+                "side_used": side_used,
+                "side_visibility": {"left": round(left_score, 2), "right": round(right_score, 2)}}
 
     # Bar tracking runs once for the whole video, and each rep is judged on its own part of it.
     body = body_height(landmarks)
@@ -370,7 +445,8 @@ if __name__ == "__main__":
     ev = analyze(path, video_out)
     with open(out_file, "w", encoding="utf-8") as fh:
         json.dump(ev, fh, indent=2)
-    print(f"{path}: {ev['reps_found']} reps, {ev['frames_without_pose']} frames without pose")
+    print(f"{path}: {ev['reps_found']} reps, {ev['frames_without_pose']} frames without pose, "
+          f"side used: {ev['side_used']} (visibility {ev['side_visibility']})")
     for rep in ev["reps"]:
         for f in rep["findings"]:
             print(f"  Rep {rep['rep']} {f['criterion']}: {f['result']} - {f['explanation']}")

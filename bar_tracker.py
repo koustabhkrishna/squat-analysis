@@ -3,20 +3,36 @@ import numpy as np
 from squat_core import HIP, ANKLE, MIN_VISIBILITY
 
 # Engineering choices, not document requirements
-FACING = -1                    # -1 = lifter faces left, +1 = faces right
+FACING = -1                    # fallback only: -1 = lifter faces left, +1 = faces right. Normally worked out per video.
 MIN_FOUND_FRACTION = 0.75      # share of frames needed to trust a mode
 MAX_PATH_WIDTH_FRAC = 0.25     # path wider than this share of body height = noise
 
 # Plate mode
 BOX_AHEAD, BOX_BEHIND = 0.35, 0.45
 BOX_UP, BOX_DOWN = 0.75, 0.05
-MIN_R_FRAC, MAX_R_FRAC = 0.10, 0.26 
+MIN_R_FRAC, MAX_R_FRAC = 0.10, 0.26
 MAX_JUMP_FRAC = 0.10
 MAX_RADIUS_CHANGE = 0.20
 MAX_GAP_FRAMES = 6
 
 # Hand mode: the hands hold the bar, so the wrist follows it (a proxy)
 LEFT_WRIST, RIGHT_WRIST = 15, 16
+
+# Facing direction: the toe points the way the lifter faces
+HEEL, FOOT_INDEX = 29, 31
+MIN_FACING_FRAMES = 10
+
+
+def facing_direction(landmarks):
+    """-1 if the lifter faces left in the image, +1 if right. Uses the toe-minus-heel direction on the
+    better-seen foot (median over the video). Falls back to the FACING constant if the feet are not seen."""
+    diffs = [p[FOOT_INDEX][0] - p[HEEL][0] for p in landmarks
+             if p is not None and p[FOOT_INDEX][2] >= MIN_VISIBILITY and p[HEEL][2] >= MIN_VISIBILITY]
+    if len(diffs) >= MIN_FACING_FRAMES:
+        m = float(np.median(diffs))
+        if abs(m) > 1e-6:
+            return 1 if m > 0 else -1
+    return FACING
 
 
 def body_height(landmarks):
@@ -26,10 +42,12 @@ def body_height(landmarks):
     return float(np.percentile(legs, 90)) * 2.0 if legs else None
 
 
-def search_box(p, body, width, height):
+def search_box(p, body, width, height, facing=None):
+    if facing is None:
+        facing = FACING
     hx, hy = p[HIP][0], p[HIP][1]
     ahead, behind = BOX_AHEAD * body, BOX_BEHIND * body
-    if FACING < 0:
+    if facing < 0:
         x0, x1 = hx - ahead, hx + behind
     else:
         x0, x1 = hx - behind, hx + ahead
@@ -50,13 +68,15 @@ def smooth_track(track, window=5):
     return out
 
 
-def plate_mode(frames, landmarks, width, height, body):
+def plate_mode(frames, landmarks, width, height, body, facing=None):
+    if facing is None:
+        facing = facing_direction(landmarks)
     min_r, max_r = int(MIN_R_FRAC * body), int(MAX_R_FRAC * body)
     track, last, lost = [], None, 0
     for f, p in zip(frames, landmarks):
         best = None
         if p is not None and p[HIP][2] >= MIN_VISIBILITY:
-            x0, y0, x1, y1 = search_box(p, body, width, height)
+            x0, y0, x1, y1 = search_box(p, body, width, height, facing)
             if x1 - x0 > 20 and y1 - y0 > 20:
                 gray = cv2.medianBlur(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)[y0:y1, x0:x1], 5)
                 found = cv2.HoughCircles(gray, cv2.HOUGH_GRADIENT, dp=1.2,
@@ -147,6 +167,7 @@ if __name__ == "__main__":
     path = sys.argv[1] if len(sys.argv) > 1 else "now2 cropped.mp4"
     out_name = sys.argv[2] if len(sys.argv) > 2 else "bar_tracker_output.mp4"
     data = load_video_and_pose(path)
+    print("facing:", "right" if facing_direction(data["landmarks"]) > 0 else "left")
     track, summary = track_bar(data["frames"], data["landmarks"],
                                data["width"], data["height"])
     print(summary)
